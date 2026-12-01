@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Match-3 Balance Simulator</title>
+  <meta name="description" content="Интерактивный симулятор баланса уровней match-3 для геймдизайнеров: winrate, near-miss, каскады и кривая сложности." />
+  <link rel="stylesheet" href="style.css" />
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">M3</div>
+      <div>
+        <h1>Match-3 Balance Simulator</h1>
+        <p>Баланс уровней без ручного плейтеста</p>
+      </div>
+    </div>
+    <a class="github-link" href="https://github.com/silin05000-1/match3-balance-simulator" target="_blank" rel="noopener">GitHub →</a>
+  </header>
+
+  <main class="layout">
+    <section class="panel controls" aria-labelledby="controls-title">
+      <div class="panel-head">
+        <h2 id="controls-title">Параметры уровня</h2>
+        <span class="hint">Пресеты</span>
+      </div>
+
+      <div class="presets" role="group" aria-label="Пресеты уровней">
+        <button type="button" class="preset" data-preset="tutorial">Туториал ур. 1</button>
+        <button type="button" class="preset" data-preset="standard">Стандартный ур. 15</button>
+        <button type="button" class="preset" data-preset="boss">Сложный босс ур. 30</button>
+      </div>
+
+      <div class="field-grid">
+        <label class="field">
+          <span>Размер поля</span>
+          <select id="board-size">
+            <option value="6">6 × 6</option>
+            <option value="7">7 × 7</option>
+            <option value="8" selected>8 × 8</option>
+            <option value="9">9 × 9</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Цвета фишек</span>
+          <input id="colors" type="number" min="4" max="6" step="1" value="5" />
+        </label>
+
+        <label class="field">
+          <span>Лимит ходов</span>
+          <input id="moves" type="number" min="10" max="40" step="1" value="20" />
+        </label>
+
+        <label class="field">
+          <span>Доля блокеров, %</span>
+          <input id="blockers" type="number" min="0" max="30" step="1" value="0" />
+        </label>
+      </div>
+
+      <div class="field-grid">
+        <label class="field">
+          <span>Цель уровня</span>
+          <select id="goal-type">
+            <option value="score" selected>Целевой счёт</option>
+            <option value="collect">Сбор фишек цвета</option>
+          </select>
+        </label>
+
+        <label class="field" id="target-score-field">
+          <span>Целевой счёт</span>
+          <input id="target-score" type="number" min="100" max="10000" step="50" value="1200" />
+        </label>
+
+        <label class="field hidden" id="target-color-field">
+          <span>Цвет (0..N-1)</span>
+          <input id="target-color" type="number" min="0" max="5" step="1" value="2" />
+        </label>
+
+        <label class="field hidden" id="target-count-field">
+          <span>Нужно собрать</span>
+          <input id="target-count" type="number" min="5" max="200" step="1" value="30" />
+        </label>
+      </div>
+
+      <div class="field-grid">
+        <label class="field">
+          <span>Стратегия бота</span>
+          <select id="strategy">
+            <option value="greedy" selected>Greedy — максимум веса хода</option>
+            <option value="random">Random — baseline</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Симуляций</span>
+          <input id="games" type="number" min="100" max="1000" step="100" value="500" />
+        </label>
+      </div>
+
+      <label class="field seed-field">
+        <span>Seed (пусто = случайно)</span>
+        <input id="seed" type="number" min="0" step="1" placeholder="например, 42" />
+      </label>
+
+      <button id="run" class="run-button" type="button">Запустить симуляцию</button>
+      <p class="microcopy">Расчёт выполняется в браузере, без сервера. 300–500 прогонов обычно занимают меньше 300 мс; 1000 — около 0,3–0,5 с.</p>
+    </section>
+
+    <section class="panel analytics" aria-labelledby="analytics-title">
+      <div class="panel-head">
+        <h2 id="analytics-title">Аналитика баланса</h2>
+        <span id="status" class="status">Готово к запуску</span>
+      </div>
+
+      <div class="kpi-grid">
+        <article class="kpi">
+          <span class="kpi-label">Winrate</span>
+          <strong id="kpi-winrate">—</strong>
+          <span class="kpi-foot">доля побед</span>
+        </article>
+        <article class="kpi">
+          <span class="kpi-label">Остаток ходов</span>
+          <strong id="kpi-moves">—</strong>
+          <span class="kpi-foot">в среднем</span>
+        </article>
+        <article class="kpi">
+          <span class="kpi-label">Комбо-множитель</span>
+          <strong id="kpi-combo">—</strong>
+          <span class="kpi-foot">средний максимум</span>
+        </article>
+        <article class="kpi">
+          <span class="kpi-label">Near-miss</span>
+          <strong id="kpi-nearmiss">—</strong>
+          <span class="kpi-foot">проигрыши в 1–2 ходах</span>
+        </article>
+      </div>
+
+      <div class="verdict-row">
+        <span>Вердикт геймдизайнера</span>
+        <span id="verdict" class="badge badge-idle">—</span>
+      </div>
+
+      <div class="chart-block">
+        <div class="chart-head">
+          <h3>Распределение остатка ходов</h3>
+          <div class="legend">
+            <span><i class="dot dot-win"></i> победа</span>
+            <span><i class="dot dot-near"></i> near-miss</span>
+            <span><i class="dot dot-loss"></i> поражение</span>
+          </div>
+        </div>
+        <canvas id="chart" width="900" height="260" aria-label="Гистограмма остатка ходов"></canvas>
+      </div>
+
+      <div class="demo-block">
+        <div class="chart-head">
+          <h3>Финальное состояние доски</h3>
+          <span id="demo-meta" class="hint">запустите симуляцию</span>
+        </div>
+        <div id="demo-board" class="demo-board empty-board">Доска появится после расчёта</div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>Python-движок + JS-порт одной модели · GitHub Pages friendly</span>
+  </footer>
+</body>
+</html>
